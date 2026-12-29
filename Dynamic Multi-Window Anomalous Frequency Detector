@@ -1,0 +1,73 @@
+#include <iostream>
+#include <vector>
+#include <unordered_map>
+#include <deque>
+
+using namespace std;
+
+class AnomalousFrequencyDetector {
+private:
+    int shortWindowSize;
+    int longWindowSize;
+    double spikeMultiplier;
+
+    deque<int> shortWindow;
+    deque<int> longWindow;
+    unordered_map<int, int> shortFreq;
+    unordered_map<int, int> longFreq;
+
+public:
+    AnomalousFrequencyDetector(int shortW, int longW, double multiplier) 
+        : shortWindowSize(shortW), longWindowSize(longW), spikeMultiplier(multiplier) {}
+
+    bool processEvent(int eventID) {
+        // 1. Update Short Window
+        shortWindow.push_back(eventID);
+        shortFreq[eventID]++;
+        if (shortWindow.size() > shortWindowSize) {
+            int oldestShort = shortWindow.front();
+            shortWindow.pop_front();
+            if (--shortFreq[oldestShort] == 0) {
+                shortFreq.erase(oldestShort);
+            }
+        }
+
+        // 2. Update Long Window
+        longWindow.push_back(eventID);
+        longFreq[eventID]++;
+        if (longWindow.size() > longWindowSize) {
+            int oldestLong = longWindow.front();
+            longWindow.pop_front();
+            if (--longFreq[oldestLong] == 0) {
+                longFreq.erase(oldestLong);
+            }
+        }
+
+        // 3. Calculate densities and detect anomaly
+        if (longWindow.size() < longWindowSize) {
+            return false; // Wait until baseline is established
+        }
+
+        double shortDensity = static_cast<double>(shortFreq[eventID]) / shortWindow.size();
+        double longDensity = static_cast<double>(longFreq[eventID]) / longWindow.size();
+
+        return (shortFreq[eventID] > 1) && (shortDensity >= longDensity * spikeMultiplier);
+    }
+};
+
+int main() {
+    // Short window: 3 events, Long window: 10 events, Spike threshold: 2.5x baseline density
+    AnomalousFrequencyDetector detector(3, 10, 2.5);
+
+    vector<int> eventStream = {101, 102, 103, 104, 101, 105, 106, 107, 108, 109, 102, 102};
+
+    cout << "Analyzing Event Stream:\n";
+    for (int i = 0; i < eventStream.size(); ++i) {
+        int id = eventStream[i];
+        bool isAnomaly = detector.processEvent(id);
+        cout << "Step " << i + 1 << " | Event ID: " << id 
+             << " -> Status: " << (isAnomaly ? "[ANOMALY SPIKE DETECTED]" : "Normal") << "\n";
+    }
+
+    return 0;
+}
